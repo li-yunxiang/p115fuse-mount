@@ -1,0 +1,28 @@
+services:
+  p115fuse:
+    build: .
+    image: p115fuse:latest
+    container_name: p115fuse
+    restart: always
+    stdin_open: true
+    tty: true
+    environment:
+      # 要挂载的 115 网盘目录。默认 "/" = 整个根目录。
+      # 只挂某个目录就改成它的路径，例如 /servers/bj
+      # 也可以不改这里，启动前用环境变量传：TARGET_DIR=/servers/bj docker compose up -d
+      TARGET_DIR: ${TARGET_DIR:-/}
+      MOUNT_POINT: /mnt/115
+      COOKIES_PATH: /config/115-cookies.txt
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ./p115fuse/config:/config
+      - type: bind
+        source: ./p115fuse/mount
+        target: /mnt
+        bind:
+          propagation: shared

@@ -1,0 +1,8 @@
+# 登录 Cookie 和缓存，绝不能提交
+p115fuse/config/
+# 挂载目录
+p115fuse/mount/
+p115fuse/servers/
+.env
+__pycache__/
+*.pyc
