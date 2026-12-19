@@ -1,7 +1,7 @@
 services:
   p115fuse:
     build: .
-    image: p115fuse:latest
+    image: ghcr.io/li-yunxiang/p115fuse-mount:latest
     container_name: p115fuse
     restart: always
     stdin_open: true

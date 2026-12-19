@@ -24,10 +24,16 @@ TARGET_DIR=/servers/bj docker compose up -d --build
 
 ## 首次启动（扫码登录）
 
+镜像已发布到 GitHub Container Registry，不用自己构建，直接拉取：
+
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker logs -f p115fuse
 ```
+
+想自己构建的话把 `docker compose up -d` 换成
+`docker compose up -d --build` 即可。
 
 目录不用手动建：`./p115fuse/config` 和 `./p115fuse/mount` 由 Docker
 自动创建，挂载点 `./p115fuse/mount/115` 由脚本启动时自动创建。
