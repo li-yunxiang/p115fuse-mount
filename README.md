@@ -10,10 +10,10 @@
 
 ```bash
 # 默认：挂整个 115 根目录
-docker compose up -d --build
+docker compose up -d
 
 # 只挂指定目录，例如 115 里的 servers/bj
-TARGET_DIR=/servers/bj docker compose up -d --build
+TARGET_DIR=/servers/bj docker compose up -d
 ```
 
 也可以在同目录建一个 `.env` 文件写一行 `TARGET_DIR=/servers/bj`，
@@ -32,8 +32,12 @@ docker compose up -d
 docker logs -f p115fuse
 ```
 
-想自己构建的话把 `docker compose up -d` 换成
-`docker compose up -d --build` 即可。
+想自己构建镜像的话用另一个 compose 文件：
+
+```bash
+docker compose -f docker-compose.build.yml up -d --build
+docker logs -f p115fuse
+```
 
 目录不用手动建：`./p115fuse/config` 和 `./p115fuse/mount` 由 Docker
 自动创建，挂载点 `./p115fuse/mount/115` 由脚本启动时自动创建。
