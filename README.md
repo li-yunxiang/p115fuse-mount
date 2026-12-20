@@ -3,6 +3,9 @@
 把 115 网盘的某个目录（或整个根目录）挂载成 Linux 本地目录，
 可以像普通文件夹一样 `ls` / `cp` / `cat`。写入的文件先落本地缓存，
 关闭文件时自动上传到 115，`cp` 命令返回即上传完成。
+> **Windows 用户**：不用 Docker，见 [windows/README.md](windows/README.md)，
+> 装 WinFsp + Python 后双击 `windows\start-windows.bat` 扫码，
+> 115 目录就挂成 Z 盘（已真机验证可用）。
 
 ## 决定挂哪个目录
 

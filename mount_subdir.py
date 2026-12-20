@@ -14,15 +14,20 @@ Login is the same QR-code / cookie login the official clients use
 """
 import errno
 import os
+import sys
 import stat
 import tempfile
+import threading
 import time
 from pathlib import Path, PurePosixPath
 
 from p115client import P115Client
 from p115fuse import P115FuseOperations
 
-CACHE_DIR = Path(os.environ.get("CACHE_DIR", "/config/cache"))
+IS_WINDOWS = sys.platform == "win32"
+_HOME = Path.home() / ".p115fuse"
+CACHE_DIR = Path(os.environ.get(
+    "CACHE_DIR", str(_HOME / "cache") if IS_WINDOWS else "/config/cache"))
 
 
 class WritableSubdirOperations(P115FuseOperations):
@@ -34,11 +39,29 @@ class WritableSubdirOperations(P115FuseOperations):
         self._writers = {}   # fh -> dict(tmp, file, remote_path, old_id, dirty)
         self._pending = {}   # remote_path -> fh (created, not yet uploaded)
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        self._io_lock = threading.Lock()
 
     def _p(self, path: str) -> str:
         if not self.subdir:
             return path
         return self.subdir if path == "/" else self.subdir + path
+
+    def statfs(self, path):
+        # 115 does not report a usable quota here; report a large
+        # virtual capacity so Windows Explorer / df do not show 0 bytes.
+        block_size = 4096
+        total_blocks = (1 << 50) // block_size  # 1 PiB
+        return {
+            "f_bsize": block_size,
+            "f_frsize": block_size,
+            "f_blocks": total_blocks,
+            "f_bfree": total_blocks,
+            "f_bavail": total_blocks,
+            "f_files": 1 << 30,
+            "f_ffree": 1 << 30,
+            "f_favail": 1 << 30,
+            "f_namemax": 255,
+        }
 
     # ---------- read side (delegated, with path prefix) ----------
     def getattr(self, path, fh=0):
@@ -137,14 +160,26 @@ class WritableSubdirOperations(P115FuseOperations):
     def read(self, path, size, offset, fh):
         w = self._writers.get(fh)
         if w:
-            return os.pread(w["file"].fileno(), size, offset)
+            if hasattr(os, "pread"):
+                return os.pread(w["file"].fileno(), size, offset)
+            # Windows has no os.pread: seek+read under a lock.
+            with self._io_lock:
+                w["file"].seek(offset)
+                return w["file"].read(size)
         return super().read(self._p(path), size, offset, fh)
 
     def write(self, path, data, offset, fh):
         w = self._writers.get(fh)
         if not w:
             raise OSError(errno.EBADF, path)
-        n = os.pwrite(w["file"].fileno(), data, offset)
+        if hasattr(os, "pwrite"):
+            n = os.pwrite(w["file"].fileno(), data, offset)
+        else:
+            # Windows has no os.pwrite: seek+write under a lock.
+            with self._io_lock:
+                w["file"].seek(offset)
+                n = w["file"].write(data)
+                w["file"].flush()
         w["dirty"] = True
         return n
 
@@ -228,17 +263,24 @@ class WritableSubdirOperations(P115FuseOperations):
 
 def main() -> None:
     target_dir = os.environ.get("TARGET_DIR", "/")
-    mount_point = os.environ.get("MOUNT_POINT", "/mnt/115")
-    cookies_path = Path(os.environ.get("COOKIES_PATH", "/config/115-cookies.txt"))
+    mount_point = os.environ.get(
+        "MOUNT_POINT", "Z:" if IS_WINDOWS else "/mnt/115")
+    cookies_path = Path(os.environ.get(
+        "COOKIES_PATH",
+        str(_HOME / "115-cookies.txt") if IS_WINDOWS
+        else "/config/115-cookies.txt"))
     cookies_path.parent.mkdir(parents=True, exist_ok=True)
-    Path(mount_point).mkdir(parents=True, exist_ok=True)
-    client = P115Client(cookies_path, app="os_linux")
-    client.login(app="os_linux")
+    if not IS_WINDOWS:
+        Path(mount_point).mkdir(parents=True, exist_ok=True)
+    app = os.environ.get(
+        "APP", "os_windows" if IS_WINDOWS else "os_linux")
+    client = P115Client(cookies_path, app=app)
+    client.login(app=app)
+    fuse_options = {"foreground": True}
+    if not IS_WINDOWS:
+        fuse_options["allow_other"] = True
     WritableSubdirOperations(target_dir, client=client).run_forever(
-        mount_point,
-        foreground=True,
-        allow_other=True,
-    )
+        mount_point, **fuse_options)
 
 
 if __name__ == "__main__":

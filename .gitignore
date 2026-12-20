@@ -6,3 +6,5 @@ p115fuse/servers/
 .env
 __pycache__/
 *.pyc
+.venv/
+windows/.venv/
