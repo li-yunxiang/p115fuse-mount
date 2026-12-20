@@ -24,6 +24,21 @@ from pathlib import Path, PurePosixPath
 from p115client import P115Client
 from p115fuse import P115FuseOperations
 
+# p115cipher.bytes_xor breaks on non-contiguous memoryview slices
+# (BufferError on Python 3.15) when decrypting download URLs, which
+# makes every file read fail with EIO. Convert inputs to bytes first.
+try:
+    import p115cipher.util as _cipher_util
+
+    _orig_bytes_xor = _cipher_util.bytes_xor
+
+    def _bytes_xor(v1, v2, *args, **kwargs):
+        return _orig_bytes_xor(bytes(v1), bytes(v2), *args, **kwargs)
+
+    _cipher_util.bytes_xor = _bytes_xor
+except Exception:
+    pass
+
 IS_WINDOWS = sys.platform == "win32"
 _HOME = Path.home() / ".p115fuse"
 CACHE_DIR = Path(os.environ.get(
