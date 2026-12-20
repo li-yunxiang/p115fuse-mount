@@ -1,11 +1,47 @@
-# 115 网盘挂载到本地目录（可读写）
+# p115fuse-mount：把 115 网盘挂载为本地目录（可读写）
 
-把 115 网盘的某个目录（或整个根目录）挂载成 Linux 本地目录，
-可以像普通文件夹一样 `ls` / `cp` / `cat`。写入的文件先落本地缓存，
-关闭文件时自动上传到 115，`cp` 命令返回即上传完成。
-> **Windows 用户**：不用 Docker，见 [windows/README.md](windows/README.md)，
-> 装 WinFsp + Python 后双击 `windows\start-windows.bat` 扫码，
-> 115 目录就挂成 Z 盘（已真机验证可用）。
+把 115 网盘的**指定目录**（或整个根目录）挂载成 Linux 本地目录 /
+Windows 盘符，像普通文件夹一样 `ls` / `cp` / 拖拽读写。
+写入先落本地缓存，文件关闭时自动上传到 115，`cp` 返回即上传完成。
+
+## 特点
+
+- **只挂指定目录**：`TARGET_DIR=/servers/bj` 就只暴露这一个目录，
+  不用把整个网盘挂出来；不设置则默认挂根目录。
+- **可写入**：上游 p115fuse 只有只读，本项目补齐了写入
+  （本地缓存 + 关闭时上传 + 同名覆盖替换）。
+- **扫码登录，不吃 OAuth 额度**：走 115 客户端扫码/Cookie 登录，
+  不走 115open 开放平台接口，没有接口访问额度上限的问题。
+- **Linux + Windows 双平台**：Linux 用 Docker 一键部署（GHCR 现成镜像），
+  Windows 用 WinFsp 挂成盘符（已真机验证）。
+- **轻量单用途**：没有影音刮削、媒体库等附加功能，就做挂载一件事。
+
+## 和同类工具的区别
+
+| | p115fuse-mount | CloudDrive2 | LitePan | OpenList + rclone |
+|---|---|---|---|---|
+| 开源免费 | ✅ | ❌ 闭源收费 | ✅（Beta） | ✅ |
+| 只挂指定子目录 | ✅ | ✅ | ✅ | ✅ |
+| 可写入 | ✅ | ✅ | ✅ | ⚠️ 115 写入受限，多为只读 |
+| 115 登录方式 | 扫码 Cookie | 115open OAuth（有额度上限） | 扫码 | Cookie |
+| Windows 盘符 | ✅ WinFsp | ✅ | ⚠️ 需绕 Docker | ✅ WinFsp |
+| Linux Docker 镜像 | ✅ GHCR 现成镜像 | ✅ | ✅ | ⚠️ 需自行组合 |
+
+## 快速开始
+
+**Linux（Docker）**：
+
+```bash
+git clone https://github.com/li-yunxiang/p115fuse-mount.git
+cd p115fuse-mount
+TARGET_DIR=/servers/bj docker compose up -d
+docker logs -f p115fuse   # 扫码登录
+ls ./p115fuse/mount/115
+```
+
+**Windows**：不用 Docker，见 [windows/README.md](windows/README.md)，
+装 WinFsp + Python 后双击 `windows\start-windows.bat` 扫码，
+115 目录就挂成 Z 盘。
 
 ## 决定挂哪个目录
 
